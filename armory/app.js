@@ -178,10 +178,123 @@ for(let [a,name,on] of parts){
  set(on);btn.onclick=()=>set(!a.visible)
 }
 root.visible=true
+const eye=new T.PerspectiveCamera(54,1,.025,65),hall=group(s),targets=[]
+s.add(eye)
+hall.visible=false
+let playing=false,hits=0,shots=0,yaw=0,pitch=0,previous,stored,hitUntil=0
+function buildHall(){
+ const plain=color=>new T.MeshBasicMaterial({color})
+ const concrete=mat(0x515963,.1),floor=mat(0x343b43,.24),orange=plain(0xff6027),lit=plain(0xe4faff)
+ function block(x,y,z,w,h,d,m){
+  const a=new T.Mesh(new T.BoxGeometry(w,h,d),m)
+  hall.add(a);a.position.set(x,y,z);return a
+ }
+ block(0,-2.16,-10,24,.25,28,floor)
+ block(0,4.2,-10,24,.3,28,black)
+ block(0,1,-23,24,7,.3,body)
+ for(let i=-5;i<=5;i++){
+  block(i*2,1,-22.77,1.94,6, .2,black)
+  block(i*2,-2.02,-10,.025,.01,26,steel)
+ }
+ for(let side of [-1,1]){
+  block(side*11,1,-10,.2,7,28,body)
+  block(side*10.86,.42,-10,.04,.16,28,orange)
+  for(let i=0;i<7;i++){
+   block(side*10.8,1,-i*3.5,.28,6,.22,concrete)
+   block(side*4,3.8,-i*3.5, .45,.08,2.7,lit)
+  }
+ }
+ for(let j=0;j<12;j++){
+  block(0,-2.025,-2*j,22,.01,.024,black)
+  block(0,3.96,-2*j,22,.14,.24,body)
+ }
+ const face=texture(512,512,c=>{
+  for(let [radius,color] of [[256,'#17202a'],[248,'#f5f3e8'],[210,'#20242b'],[204,'#f5f3e8'],[163,'#20242b'],[122,'#eee'],[118,'#20242b'],[83,'#ff5423'],[39,'#fff'],[34,'#ff5423']]){
+   c.fillStyle=color;c.beginPath();c.arc(256,256,radius,0,Math.PI*2);c.fill()
+  }
+ });face.colorSpace=T.SRGBColorSpace
+ const paper=new T.MeshBasicMaterial({map:face})
+ for(let i=-2;i<=2;i++){
+  let x=3.45*i,z=-[11,14,12][Math.abs(i)],y=[0,.47,-.28][Math.abs(i)]
+  block(x,1.6,z-3,.078,.09,6,steel)
+  block(x,(1.6+y)/2,z,.085,1.6-y,.09,steel)
+  block(x,1.6,z,.6,.18,.38,orange)
+  block(x,-2.01,-11,.06,.02,23,orange)
+  const target=new T.Mesh(new T.CircleGeometry(.89,64),paper)
+  hall.add(target);target.position.set(x,y,z+.08);targets.push(target)
+  let number=texture(256,128,c=>{c.fillStyle='#ff6027';c.fillRect(0,0,256,128);c.fillStyle='#15171a';c.font='bold 95px monospace';c.textAlign='center';c.fillText('0'+(i+3),128,98)})
+  number.colorSpace=T.SRGBColorSpace
+  let sign=new T.Mesh(new T.PlaneGeometry(1.23,.615),new T.MeshBasicMaterial({map:number}))
+  sign.position.set(x,2.03,z+.22);hall.add(sign)
+ }
+}
+function view(){
+ eye.rotation.set(pitch,yaw,0,'YXZ')
+ eye.updateMatrixWorld()
+ dirty=true
+}
+function aim(e){
+ let rect=canvas.getBoundingClientRect()
+ if(e.pointerType==='mouse'){
+  yaw=(.5-(e.clientX-rect.left)/rect.width)*1.46
+  pitch=(.5-(e.clientY-rect.top)/rect.height)*.68
+ }else{
+  if(previous){
+   yaw=T.MathUtils.clamp(yaw-(e.clientX-previous.clientX)*.004,-.82,.82)
+   pitch=T.MathUtils.clamp(pitch-(e.clientY-previous.clientY)*.003,-.38,.38)
+  }
+  previous=e
+ }
+ view()
+}
+function score(){
+ $('#stats').textContent='Попадания  '+hits+' / '+shots
+}
+function checkHit(t){
+ shots++
+ const ray=new T.Raycaster()
+ ray.setFromCamera(new T.Vector2(),eye)
+ const hit=ray.intersectObjects(targets,false).find(a=>a.object.visible)
+ if(hit){
+  hits++;hit.object.visible=false;hit.object.userData.until=t+1050
+  setTimeout(()=>dirty=true,210);setTimeout(()=>dirty=true,1070);hitUntil=t+190;$('#reticle').classList.add('hit')
+  setTimeout(()=>noise(5200,.1,.24),75)
+ }
+ score()
+}
+$('#enter').onclick=()=>{
+ playing=!playing;held=false;previous=null;pts.clear()
+ document.body.classList.toggle('playing',playing)
+ $('#enter').textContent=playing?'← К модели':'В тир →'
+ hall.visible=playing
+ if(playing){
+  if(!targets.length)buildHall()
+  stored=root.rotation.clone();eye.add(root)
+  yaw=pitch=shots=hits=0;score();view()
+  targets.forEach(a=>a.visible=true)
+  ammo=30;count()
+  s.background=new T.Color(0x20232b)
+ }else{
+  s.add(root);root.rotation.copy(stored);root.position.setScalar(0);root.scale.setScalar(1)
+  s.background=null
+ }
+ resize()
+}
+function rangeFrame(t,k,q){
+ for(let a of targets)if(t>=a.userData.until)a.visible=true
+ if(t>hitUntil)$('#reticle').classList.remove('hit')
+ const size=Math.min(1,eye.aspect*1.28)
+ root.scale.setScalar(.112*size)
+ root.position.set(.173*size*Math.min(1,eye.aspect),(-.262-.12*q+.012*k)*size,(-.412+.045*k)*size)
+ root.rotation.set(.108,1.72,.035-.28*q,'YXZ')
+ r.render(s,eye)
+}
+
 let dirty=true,zoom=1,pts=new Map(),canvas=r.domElement
 function resize(){
  $("aside").style.visibility=zoom>1?"hidden":"visible"
  dirty=true;let w=main.clientWidth,h=main.clientHeight
+ eye.aspect=w/h;eye.updateProjectionMatrix();dirty=true
  r.setPixelRatio(Math.min(2,devicePixelRatio));r.setSize(w,h)
  let u=Math.max(11.9,5.9*w/h)/zoom
  cam.left=-u/2;cam.right=u/2;cam.top=u*h/w/2;cam.bottom=-cam.top;cam.updateProjectionMatrix()
@@ -192,10 +305,11 @@ $('#reset').onclick=()=>{root.rotation.set(.205,-.265,-.066,'YXZ');scale(1)}
 $('#reset').click()
 $('#plus').onclick=()=>scale(zoom*1.2)
 $('#minus').onclick=()=>scale(zoom/1.2)
-canvas.onwheel=e=>{e.preventDefault();scale(zoom*Math.exp(-e.deltaY*.001))}
-canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);pts.set(e.pointerId,e)}
-canvas.onlostpointercapture=e=>pts.delete(e.pointerId)
+canvas.onwheel=e=>{if(playing)return;e.preventDefault();scale(zoom*Math.exp(-e.deltaY*.001))}
+canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);if(playing){if(e.pointerType!=="mouse")previous=null;aim(e);if(e.pointerType==="mouse"&&e.button===0){held=true;shoot(performance.now())}return}pts.set(e.pointerId,e)}
+canvas.onlostpointercapture=e=>{pts.delete(e.pointerId);previous=null;if(playing&&e.pointerType==="mouse")held=false}
 canvas.onpointermove=e=>{
+ if(playing){aim(e);return}
  let old=pts.get(e.pointerId);if(!old)return
  let other=[...pts.values()].find(x=>x!==old)
  if(other){let d=a=>Math.hypot(a.clientX-other.clientX,a.clientY-other.clientY);scale(zoom*d(e)/Math.max(1,d(old)))}
@@ -230,7 +344,7 @@ function reload(){
 }
 function shoot(t){
  if(!ammo||loading||t-last<100)return
- last=t;ammo--;count()
+ last=t;ammo--;count();if(playing)checkHit(t)
  let quiet=parts[1][0].visible
  noise(quiet?900:6400,.29,quiet?.42:.85);noise(390,.36,1.5)
 }
@@ -239,7 +353,7 @@ fire.onpointerdown=e=>{fire.setPointerCapture(e.pointerId);held=true;shoot(perfo
 fire.onlostpointercapture=()=>held=false
 fire.onclick=e=>{if(!e.detail)shoot(performance.now())}
 $('#reload').onclick=reload
-window.onkeydown=e=>{if(e.code==='Space'){e.preventDefault();if(!e.repeat){held=true;shoot(performance.now())}}if(e.code==='KeyR'&&!e.repeat)reload()}
+window.onkeydown=e=>{if(playing&&e.code==='Escape')$('#enter').click();if(e.code==='Space'){e.preventDefault();if(!e.repeat){held=true;shoot(performance.now())}}if(e.code==='KeyR'&&!e.repeat)reload()}
 window.onkeyup=e=>{if(e.code==='Space')held=false}
 window.onblur=()=>held=false
 for(let event of ["pointermove","click","wheel"])window.addEventListener(event,()=>dirty=true)
@@ -254,6 +368,6 @@ function frame(t){
  gun.position.set(-.31*k,0+.22*q,0);gun.rotation.set(.46*q,0,.043*k+.13*q)
  mag.position.set(.5*q,-2*q*q,0);mag.rotation.z=.27*q
  flash.visible=dt<57;flash.position.set(parts[1][0].visible?5.68:4.87,.35,0);flash.scale.setScalar(parts[1][0].visible?.21:1)
- r.render(s,cam)
+ if(playing)rangeFrame(t,k,q);else r.render(s,cam)
 }
 requestAnimationFrame(frame)

@@ -10,11 +10,23 @@ main{position:relative;flex:1}canvas{position:absolute;inset:0;touch-action:none
 section{margin:12px 0 20px}section button{flex:1;position:relative;flex-direction:column;padding:10px 0;gap:3px;border-radius:14px}img{height:clamp(45px,7vh,80px);max-width:98%;object-fit:contain}section button:after{content:'+';position:absolute;right:9px;top:7px;font:18px monospace;color:#777}section button.on{border-color:var(--o);background:#fff9;box-shadow:inset 0 0 0 1px var(--o)}section .on:after{content:'✓';color:var(--o)}
 footer{background:#202123;color:white;padding:14px 18px;border-radius:17px;margin-bottom:3vh}footer button{height:50px;background:#393a3b;padding:0 22px}footer button:hover{background:#48494a}#fire{background:var(--o)}#fire:hover{background:#fd6837}kbd{color:white;border:1px solid #fff5;padding:3px 6px;border-radius:4px}b{font-size:30px;font-variant-numeric:tabular-nums}footer small{color:#aaa;margin-right:auto}strong{font-size:16px}
 @media(max-width:680px){header small,kbd{display:none}header button{margin-left:auto}nav{gap:4px}button{padding:7px}article small{font-size:9px}section{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin:6px 0 10px}section button{font-size:12px;padding:4px}img{height:40px}footer{padding:9px;gap:6px;margin-bottom:12px}footer button{font-size:12px;padding:0 9px;gap:4px;height:43px}b{font-size:21px}footer small{font-size:10px;letter-spacing:0}aside{font-size:10px;text-align:center}strong{font-size:14px}#reload svg{display:none}}
+
+#enter{background:var(--o);color:white;padding:9px 16px}#sound{margin-left:0}#hud,.playing article,.playing aside,.playing nav,.playing section,.playing strong,.playing header small{display:none}
+.playing{background:#16191d;color:white;padding:0;max-width:none;min-height:320px;overflow:hidden}
+.playing header{padding:0 3vw;height:58px}.playing #enter{margin-left:auto;background:#35383b}.playing #sound{background:#35383b}.playing footer{margin:0;border-radius:0;padding:10px 3vw}.playing canvas{cursor:none}
+.playing #hud{display:block;position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse,transparent 55%,#0005)}
+#stats,#guide{position:absolute;background:#111b;padding:9px 14px;border-radius:8px;left:2%;top:3%;font-weight:600}
+#guide{top:auto;bottom:3%;font-weight:400;font-size:12px}
+#guide:before{content:"Мышь — обзор   ·   ЛКМ — огонь   ·   R — перезарядка   ·   Esc — выход"}
+#reticle{position:absolute;left:50%;top:50%;width:4px;height:4px;transform:translate(-50%,-50%);border-radius:50%;background:white;box-shadow:0 0 2px 1px #111,0 -10px white,0 10px white,10px 0 white,-10px 0 white}
+#reticle.hit{transform:translate(-50%,-50%) rotate(45deg) scale(1.6);background:var(--o)}
+@media(pointer:coarse){#guide:before{content:"Ведите пальцем для обзора · Удерживайте «Огонь»"}}
+@media(max-width:680px){#guide{font-size:10px;max-width:96%}#enter{margin-left:auto;padding:8px}header{font-size:17px}}
 </style>
-<header><i></i>ARMORY<small>3D / КОНФИГУРАТОР</small><button id=sound aria-label="Звук"><svg viewBox="0 0 24 24"><path d="M3 9H7L12 4V20L7 15H3Z M15 8Q19 12 15 16 M18 5Q25 12 18 19"/></svg></button></header>
-<main><article><h1>M4A1</h1><small>США &nbsp; / &nbsp; 5.56 × 45 MM</small></article>
+<header><i></i>ARMORY<small>3D / КОНФИГУРАТОР</small><button id=enter>В тир →</button><button id=sound aria-label="Звук"><svg viewBox="0 0 24 24"><path d="M3 9H7L12 4V20L7 15H3Z M15 8Q19 12 15 16 M18 5Q25 12 18 19"/></svg></button></header>
+<main><div id="hud"><div id="stats"></div><div id="reticle"></div><div id="guide"></div></div><article><h1>M4A1</h1><small>США &nbsp; / &nbsp; 5.56 × 45 MM</small></article>
 <nav><button id=minus aria-label="Отдалить">−</button><button id=plus aria-label="Приблизить">＋</button><button id=reset title="Исходный вид"><svg viewBox="0 0 24 24"><path d="M4 10A8.5 8.5 0 1 1 5 17M4 4V10H10"/></svg></button></nav>
 <aside>Вращение — перетащите · Зум — колесо или щипок</aside></main>
 <strong>Обвесы</strong><section></section>
 <footer><b>30</b><small>/ 30</small><button id=reload><svg viewBox="0 0 24 24"><path d="M4 10A8 8 0 0 1 19 8M20 14A8 8 0 0 1 5 16M4 4V10H10M20 20V14H14"/></svg><span>Перезарядить</span><kbd>R</kbd></button><button id=fire><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 0V7M12 17V24M0 12H7M17 12H24"/></svg>Огонь<kbd>ПРОБЕЛ</kbd></button></footer>
-<script type=module src="app.js?v=2"></script></html>
+<script type=module src="app.js?v=3"></script></html>
