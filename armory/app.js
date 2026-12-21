@@ -65,7 +65,20 @@ B(-1.65,-1.603,0,.61,.087,.45,rubber,-.12)
 function curve(pts,r,m){mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts.map(([x,y])=>new T.Vector3(x,y,0))),24,r,10),m,0,0,0)}
 curve([[-1.24,-.56],[-1.12,-.69],[-.65,-.725],[-.41,-.68],[-.32,-.54]],.048,body)
 curve([[-.84,-.23],[-.883,-.38],[-.845,-.51],[-.76,-.55]],.04,black)
-B(-1.59,.575,0,.44,.09,.85)
+const handle=group(gun)
+p=handle
+B(-1.12,.571,0,1.08,.071,.23,steel)
+B(-1.655,.575,0,.216,.127,.91,black)
+for(const side of [-1,1]){
+ B(-1.674,.577,.418*side,.27,.15,.123,steel)
+ for(let i=0;i<5;i++)B(-1.792,.581,(.226+i*.044)*side,.029,.098,.019,body)
+}
+p=gun
+const catchPad=B(-.51,.005,-.321,.174,.26,.073,steel,-.18)
+const shutter=B(-.27,.35,.316,1.13,.157,.025,edge)
+const grooves=[-.68,-.58,-.2,-.12,.17].map(x=>C(x,.35,.331,.029,.015,black,'z'))
+const seam=B(-.715,.35,.334,.036,.148,.01,black)
+
 for(let sign of [-1,1]){
  let z=sign
  B(-3.62,.265,z*.285,1.63,.184,.023,bronze)
@@ -77,8 +90,9 @@ for(let sign of [-1,1]){
  printLabel(.104,-.282,z*.279,.64,.294,['ARMORY','M4A1  •  5.56','US  004712'])
  if(z>0){
  B(-.27,.35,z*.28,1.26,.24,.05,dark)
- B(-.28,.345,z*.312,1.13,.15,.025,edge)
- B(-.67,.35,z*.327,.29,.145,.03,black)
+ B(-.266,.35,.306,1.18,.19,.012,dark)
+ B(-.27,.45,.319,1.18,.025,.02,steel)
+ B(-.27,.242,.319,1.18,.025,.02,steel)
  B(-1.05,.34,z*.32,.24,.33,.15,body,.38)
  C(-.16,.19,z*.31,.038,1.1)
  }else{
@@ -596,6 +610,44 @@ function magazines(v){
  const [x,y,z,rx,ry,rz]=keyPose(v||1,replacement)
  mag.position.set(x,y-(!playing&&v>0?14*(1-T.MathUtils.smoothstep(v,.38,.55)):0),z);mag.rotation.set(rx,ry,rz)
 }
+let charging=0,emptyReload=false,manual=0,release=0
+const cycleTime=1040
+function charge(){
+ if(loading||charging||(playing&&ended))return
+ held=false;charging=performance.now();dirty=true
+ const id=charging
+ for(const [ms,hz] of [[230,1000],[445,3600],[595,1700],[635,5300]]){
+  setTimeout(()=>{if(charging===id)metal(hz)},ms)
+ }
+}
+function metal(hz){
+ noise(hz,.081,.29)
+ if(!ctx||mute)return
+ const g=ctx.createGain(),o=ctx.createOscillator(),t=ctx.currentTime
+ o.frequency.value=hz*.63;g.gain.setValueAtTime(.034,t);g.gain.exponentialRampToValueAtTime(.0001,t+.105)
+ o.connect(g).connect(ctx.destination);o.start();o.stop(t+.11)
+}
+function animateAction(t,dt,v){
+ manual=charging?clamp((t-charging)/cycleTime,0,1):0
+ if(manual===1)charging=0
+ const ease=(x,a,b)=>T.MathUtils.smoothstep(x,a,b)
+ const draw=ease(manual,.235,.469)-ease(manual,.554,.619)
+ handle.position.x=-.8*draw
+ release=loading&&emptyReload?ease(v,.765,.813)-ease(v,.837,.884):0
+ catchPad.position.z=-.321+.039*release
+ const cycle=ease(dt,0,32)-ease(dt,44,94)
+ const locked=!ammo&&dt>=32&&!(loading&&emptyReload&&v>=.824)
+ const travel=locked?1:Math.max(cycle,draw,loading&&emptyReload?1-ease(v,.824,.85):0)
+ const shift=travel*.976
+ shutter.scale.x=1-shift/1.13
+ shutter.position.x=-.27-shift/2
+ seam.position.x=-.715-shift;seam.visible=seam.position.x>-.81
+ grooves.forEach((g,i)=>{
+  g.position.x=[-.68,-.58,-.2,-.12,.17][i]-shift
+  g.visible=g.position.x>-.801
+ })
+ if(!loading)$('span').textContent=charging?'Взведение…':ammo?'Перезарядить':'Пусто · R'
+}
 function pose(v,k,t){
  const smooth=(a,b)=>T.MathUtils.smoothstep(v,a,b)
  const [x,y,z,rx,ry,rz]=keyPose(v,tilt)
@@ -621,8 +673,20 @@ function pose(v,k,t){
  const open=smooth(.034,.091)-smooth(.121,.188)+smooth(.26,.303)-smooth(.37,.431)+smooth(.754,.809)-smooth(.881,.972)
  const hold=reach-back
  const roll=keyPose(v,[[0,0],[.18,.08],[.29,.21],[.38,-.64],[.55,-.21],[.69,.06],[.77,.04],[.865,-.39],[1,0]])[0]
+ const tap=loading&&emptyReload?smooth(.74,.805)-smooth(.846,.945):0
+ const reachHandle=T.MathUtils.smoothstep(manual,0,.23)-T.MathUtils.smoothstep(manual,.57,.97)
+ if(tap){
+  pos.lerp(new V(-.54,.02,-.48+.071*release),tap)
+  gun.rotation.z+=.039*release
+ }
+ if(reachHandle){
+  gun.rotation.x+=.53*reachHandle;gun.rotation.z-=.12*reachHandle
+  gun.position.x+=1.17*reachHandle;gun.position.y+=.16*reachHandle
+  pos.lerp(new V(-1.7+handle.position.x,.49,-.548),reachHandle)
+  pos.z-=.68*Math.sin(Math.PI*reachHandle)
+ }
  const inv=gun.quaternion.clone().invert()
- left(pos,new V(-4.4,-5.7,-4.6-.73*open).applyQuaternion(inv),(grip?0:-.91)*(1-hold)+roll,open,hold*(v<.38?spent.rotation.y:mag.rotation.y),-.32*open)
+ left(pos,new V(-4.4,-5.7,-4.6-.73*open).applyQuaternion(inv),(grip?0:-.91)*(1-hold)+roll+.34*tap+.57*reachHandle,Math.max(open,.68*tap,Math.sin(Math.PI*reachHandle)),hold*(v<.38?spent.rotation.y:mag.rotation.y),-.32*open)
  right(new V(-1.51,-.85,.313),new V(-4.7,-4.6,2.4+.55*rx).applyQuaternion(inv),-.28,0,0,-.085*rx)
 }
 function aim(e){
@@ -645,6 +709,7 @@ function resetMotion(){
  $('#stick').style.transform=''
 }
 function startGame(){
+ charging=0;last=-1000
  for(let a of [...shells,...mist,...chips])a.visible=false
  stride=run=sway=nod=step=wasStep=0;resetMotion();loading=0;$('span').textContent='Перезарядить'
  ended=false;wave=1;deadline=transition=0;clock=performance.now()
@@ -776,7 +841,7 @@ function checkHit(t){
  score()
 }
 $('#enter').onclick=()=>{
- playing=!playing;held=false;previous=null;pts.clear()
+ charging=0;playing=!playing;held=false;previous=null;pts.clear()
  document.body.classList.toggle('playing',playing)
  $('#enter').textContent=playing?'← К модели':'В тир →'
  hall.visible=playing
@@ -797,7 +862,7 @@ function rangeFrame(t,k,q,v){
  if(t>hitUntil)$('#reticle').classList.remove('hit')
  const size=Math.min(1,eye.aspect*1.42)
  const dt=clamp((t-prevFrame)*.001,0,.085);prevFrame=t
- blend=T.MathUtils.damp(blend,focus&&!loading&&!ended?1:0,10,dt)
+ blend=T.MathUtils.damp(blend,focus&&!charging&&!loading&&!ended?1:0,10,dt)
  const ads=T.MathUtils.smoothstep(blend,0,1)
  const entry=1-T.MathUtils.smoothstep(t-opened,0,620)
  const breathing=Math.sin(t*.00235)+.32*Math.sin(t*.00394)
@@ -869,18 +934,26 @@ let light=new T.PointLight(0xff9d42,6,3);flash.add(light)
 const bloom=flare(flash,0xff9632);bloom.scale.set(2.4,2.4,1)
 let ammo=30,last=-1000,loading=0,held=false
 function count(){$('b').textContent=String(ammo).padStart(2,'0')}
+function reloadDuration(){return (playing?2480:1890)+(emptyReload?390:0)}
 function reload(){
- if(loading||(playing&&ended))return; if(playing)$("#guide").hidden=true
- held=false;loading=performance.now();$('span').textContent='Зарядка…'
+ if(charging||loading||(playing&&ended))return; if(playing)$("#guide").hidden=true
+ emptyReload=ammo===0;held=false;loading=performance.now();$('span').textContent='Зарядка…'
  const start=loading
+ if(emptyReload)for(const [at,hz] of [[.805,3300],[.841,1160],[.856,4600]]){
+  setTimeout(()=>{if(loading===start)metal(hz)},at*reloadDuration())
+ }
  const cues=[[.05,510,.23,.17],[.178,3100,.073,.37],[.218,1250,.19,.39],[.371,570,.24,.2],[.52,920,.16,.18],[.65,2050,.11,.27],[.716,960,.16,.64],[.735,4200,.08,.36],[.81,600,.28,.21],[.937,1800,.105,.25]]
  for(const [at,hz,duration,volume] of cues)setTimeout(()=>{
   if(loading===start)noise(hz,duration,volume)
- },at*(playing?2480:1890))
+ },at*reloadDuration())
 }
 function shoot(t){
- if((playing&&ended)||!ammo||loading||t-last<100)return
- last=t;ammo--;count();if(playing)checkHit(t)
+ if((playing&&ended)||charging||!ammo||loading||t-last<100)return
+ last=t;ammo--;count()
+ const dry=ammo===0
+ setTimeout(()=>metal(dry?2780:4300),34)
+ if(!dry)setTimeout(()=>metal(1560),78)
+ if(playing)checkHit(t)
  let quiet=parts[1][0].visible
  noise(quiet?900:6400,.29,quiet?.42:.85);noise(390,.36,1.5)
 }
@@ -888,8 +961,8 @@ let fire=$('#fire')
 fire.onpointerdown=e=>{fire.setPointerCapture(e.pointerId);held=true;shoot(performance.now())}
 fire.onlostpointercapture=()=>held=false
 fire.onclick=e=>{if(!e.detail)shoot(performance.now())}
-$('#reload').onclick=reload
-window.onkeydown=e=>{if(playing)keys.add(e.code);if(playing&&e.code==="KeyF"&&!e.repeat)focus=!focus;if(playing&&e.code==='Escape')$('#enter').click();if(e.code==='Space'){e.preventDefault();if(!e.repeat){held=true;shoot(performance.now())}}if(e.code==='KeyR'&&!e.repeat)reload()}
+$('#reload').onclick=reload;$('#charge').onclick=charge;$('#manualBolt').onclick=charge
+window.onkeydown=e=>{if(e.code==="KeyC"&&!e.repeat)charge();if(playing)keys.add(e.code);if(playing&&e.code==="KeyF"&&!e.repeat)focus=!focus;if(playing&&e.code==='Escape')$('#enter').click();if(e.code==='Space'){e.preventDefault();if(!e.repeat){held=true;shoot(performance.now())}}if(e.code==='KeyR'&&!e.repeat)reload()}
 window.onkeyup=e=>{keys.delete(e.code);if(e.code==='Space')held=false}
 window.onblur=()=>{focus=false;resetMotion()}
 for(let event of ["pointermove","click","wheel"])window.addEventListener(event,()=>dirty=true)
@@ -897,10 +970,11 @@ let active=true
 function frame(t){
  requestAnimationFrame(frame)
  if(held)shoot(t)
- if(!playing&&!active&&!dirty&&!loading&&t-last>150)return
- dirty=false;active=!!loading||t-last<150
- let dt=Math.max(0,t-last),k=Math.max(0,1-dt/115),v=loading?Math.min(1,Math.max(0,t-loading)/(playing?2480:1890)):0,q=Math.sin(Math.PI*v)
+ if(!playing&&!active&&!dirty&&!charging&&!loading&&t-last>150)return
+ dirty=false;active=!!charging||!!loading||t-last<150
+ let dt=Math.max(0,t-last),k=Math.max(0,1-dt/115),v=loading?Math.min(1,Math.max(0,t-loading)/reloadDuration()):0,q=Math.sin(Math.PI*v)
  if(v===1){loading=0;ammo=30;count();$('span').textContent='Перезарядить'}
+ animateAction(t,dt,v)
  gun.position.set(-.31*k,0+.22*q,0);gun.rotation.set(.46*q,0,.043*k+.13*q)
  if(!playing)magazines(v)
  flash.visible=dt<57;flash.position.set(parts[1][0].visible?5.68:4.87,.35,0);flash.scale.setScalar(parts[1][0].visible?.21:1)
