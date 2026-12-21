@@ -17,7 +17,7 @@ footer{background:#202123;color:white;padding:14px 18px;border-radius:17px;margi
 .playing #hud{display:block;position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse,transparent 55%,#0005)}
 #stats,#guide{position:absolute;background:#111b;padding:9px 14px;border-radius:8px;left:2%;top:3%;font-weight:600}
 #guide{top:auto;bottom:3%;font-weight:400;font-size:12px}
-#guide:before{content:"Клик — захват мыши · WASD — ходьба · Shift — бег · ЛКМ — огонь · R — перезарядка"}
+#guide:before{content:"Клик — захват мыши · WASD — ходьба · ПКМ / F — прицел · ЛКМ — огонь · R — перезарядка"}
 #reticle{position:absolute;left:50%;top:50%;width:4px;height:4px;transform:translate(-50%,-50%);border-radius:50%;background:white;box-shadow:0 0 2px 1px #111,0 -10px white,0 10px white,10px 0 white,-10px 0 white}
 #reticle.hit{transform:translate(-50%,-50%) rotate(45deg) scale(1.6);background:var(--o)}
 @media(pointer:coarse){#guide:before{content:"Слева — ходьба · Справа — обзор"}}
@@ -33,11 +33,13 @@ footer{background:#202123;color:white;padding:14px 18px;border-radius:17px;margi
 #stick{width:42px;height:42px;border-radius:50%;background:#fffa;box-shadow:0 2px 6px #0005}
 #stats{font-size:11px;padding:9px}#guide{bottom:auto;top:15%;max-width:90%}#time{font-size:14px}
 }
-</style>
-<header><i></i>ARMORY<small>3D / КОНФИГУРАТОР</small><button id=enter>В тир →</button><button id=sound aria-label="Звук"><svg viewBox="0 0 24 24"><path d="M3 9H7L12 4V20L7 15H3Z M15 8Q19 12 15 16 M18 5Q25 12 18 19"/></svg></button></header>
+#focus,#scene{display:none}.playing #scene,.playing #focus{display:flex}.playing #scene{margin-left:auto;background:#35383b}.playing #enter{margin-left:0}#focus.aimed{background:var(--o)}#reticle.dot{background:red;box-shadow:0 0 6px 2px #f32}
+@media(max-width:600px){.playing footer button{font-size:11px;padding:0 6px}.playing footer svg{display:none}.playing header{font-size:0;gap:4px}.playing #scene{font-size:12px}.playing footer{gap:4px}}
+.waiting main:after{content:"Загрузка побережья…";position:absolute;inset:0;display:grid;place-items:center;z-index:6;background:#171e25;color:white}</style>
+<header><i></i>ARMORY<small>3D / КОНФИГУРАТОР</small><button id=scene>В зал</button><button id=enter>В тир →</button><button id=sound aria-label="Звук"><svg viewBox="0 0 24 24"><path d="M3 9H7L12 4V20L7 15H3Z M15 8Q19 12 15 16 M18 5Q25 12 18 19"/></svg></button></header>
 <main><div id="result" hidden><h2 id="summary"></h2><p id="detail"></p><button id="again">Ещё раз</button></div><div id="pad"><div id="stick"></div></div><div id="hud"><div id="time">01:00</div><div id="stats"></div><div id="reticle"></div><div id="guide"></div></div><article><h1>M4A1</h1><small>США &nbsp; / &nbsp; 5.56 × 45 MM</small></article>
 <nav><button id=minus aria-label="Отдалить">−</button><button id=plus aria-label="Приблизить">＋</button><button id=reset title="Исходный вид"><svg viewBox="0 0 24 24"><path d="M4 10A8.5 8.5 0 1 1 5 17M4 4V10H10"/></svg></button></nav>
 <aside>Вращение — перетащите · Зум — колесо или щипок</aside></main>
 <strong>Обвесы</strong><section></section>
-<footer><b>30</b><small>/ 30</small><button id=reload><svg viewBox="0 0 24 24"><path d="M4 10A8 8 0 0 1 19 8M20 14A8 8 0 0 1 5 16M4 4V10H10M20 20V14H14"/></svg><span>Перезарядить</span><kbd>R</kbd></button><button id=fire><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 0V7M12 17V24M0 12H7M17 12H24"/></svg>Огонь<kbd>ПРОБЕЛ</kbd></button></footer>
-<script type=module src="app.js?v=5"></script></html>
+<footer><b>30</b><small>/ 30</small><button id=focus>Прицел</button><button id=reload><svg viewBox="0 0 24 24"><path d="M4 10A8 8 0 0 1 19 8M20 14A8 8 0 0 1 5 16M4 4V10H10M20 20V14H14"/></svg><span>Перезарядить</span><kbd>R</kbd></button><button id=fire><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 0V7M12 17V24M0 12H7M17 12H24"/></svg>Огонь<kbd>ПРОБЕЛ</kbd></button></footer>
+<script type=module src="app.js?v=6"></script></html>
