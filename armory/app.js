@@ -546,36 +546,84 @@ function hand(side){
   const fold=C(0,-.06-.078*i,0,.325+i*.016,.044,cloth,'y')
   fold.rotation.z=Math.sin(i*7)*.15
  }
- return (pos,elbow,angle,open=0)=>{
+ return (pos,elbow,angle,open=0,turn=0,bend=0)=>{
   fingers.forEach((f,i)=>{f.rotation.y=side*open*(.67+i*.11);f.rotation.z=open*(.2-i*.13)})
-  palm.position.copy(pos);palm.rotation.z=angle
-  sleeve.position.copy(pos).add(new V(-.145,-.143,0))
+  palm.position.copy(pos);palm.rotation.set(bend,turn,angle)
+  sleeve.position.copy(pos).add(new V(-.145,-.143,0).applyQuaternion(palm.quaternion))
   const path=elbow.clone().sub(sleeve.position)
   sleeve.scale.y=path.length();cuff.scale.y=1/sleeve.scale.y
   sleeve.quaternion.setFromUnitVectors(new V(0,-1,0),path.normalize())
  }
 }
 const left=hand(-1),right=hand(1)
+const spent=mag.clone()
+gun.add(spent);spent.visible=false
+// Position and Euler channels with time-weighted cubic tangents.
+function keyPose(v,frames){
+ const i=frames.findIndex(f=>f[0]>=v)
+ if(i<=0)return frames[i===0?0:frames.length-1].slice(1)
+ const a=frames[i-2]||frames[0],b=frames[i-1],c=frames[i],d=frames[i+1]||c
+ const h=c[0]-b[0],u=(v-b[0])/h
+ return b.slice(1).map((value,index)=>{
+  const j=index+1
+  const tangent=(l,m,r)=> (m[j]-l[j])*(r[j]-m[j])>0?(r[j]-l[j])/(r[0]-l[0]):0
+  return value+(c[j]-value)*u*u*(3-2*u)+h*u*(1-u)*((1-u)*tangent(a,b,c)-u*tangent(b,c,d))
+ })
+}
+const tilt=[
+ [0,0,0,0,0,0,0],[.055,-.11,-.16,.04,-.06,.04,-.04],
+ [.17,.42,.76,-.38,.68,.12,.19],[.24,.58,.84,-.49,.86,.24,.28],
+ [.34,.41,.62,-.28,.72,.24,.19],[.46,.24,.57,-.16,.61,.18,.12],
+ [.61,.49,.82,-.38,.84,.13,.25],[.695,.43,.71,-.42,.83,.11,.21],
+ [.724,.51,.88,-.39,.89,.16,.29],[.769,.46,.74,-.35,.8,.15,.21],
+ [.81,.5,.79,-.35,.82,.16,.24],[.94,-.06,-.07,.05,-.05,-.025,-.03],[1,0,0,0,0,0,0]
+]
+const replacement=[
+ [.38,-1.34,-5.7,-2.17,-.55,-.56,-.56],
+ [.48,-.64,-3.38,-1.24,-.31,-.41,-.49],
+ [.56,.38,-2.13,-.86,-.24,-.13,-.22],
+ [.635,.15,-1.1,-.18,.03,.07,.07],
+ [.673,.05,-.79,-.03,0,0,.03],[.72,0,.055,0,0,0,0],[.75,0,0,0,0,0,0]
+]
+function magazines(v){
+ spent.visible=v>0&&v<.55
+ mag.visible=v===0||v>=.38
+ const pull=T.MathUtils.smoothstep(v,.19,.292)
+ const fall=Math.max(0,v-.283)*(playing?2.48:3.1)
+ spent.position.set(.13*pull+fall*.85,-1.05*pull-3.1*fall,-.25*pull-1.6*fall)
+ spent.position.add(new V(0,-39*fall*fall,0).applyQuaternion(gun.quaternion.clone().invert()))
+ spent.rotation.set(-.07*pull+fall*2.7,.15*pull+fall*3,.11*pull-fall*3.1)
+ const [x,y,z,rx,ry,rz]=keyPose(v||1,replacement)
+ mag.position.set(x,y-(!playing&&v>0?14*(1-T.MathUtils.smoothstep(v,.38,.55)):0),z);mag.rotation.set(rx,ry,rz)
+}
 function pose(v,k,t){
  const smooth=(a,b)=>T.MathUtils.smoothstep(v,a,b)
- const hold=smooth(.03,.207)-smooth(.78,.97)
- const lift=smooth(0,.204)-smooth(.796,1)
- const out=smooth(.205,.418),incoming=smooth(.465,.728)
- const dip=out-incoming
- const seat=smooth(.69,.734)-smooth(.735,.797)
- const regrip=smooth(.758,.808)-smooth(.81,.875)
+ const [x,y,z,rx,ry,rz]=keyPose(v,tilt)
  const age=Math.max(0,t-last)/1000
  const kick=Math.exp(-age*18)*Math.sin(age*39)
- gun.rotation.set(.78*lift-.13*dip+.06*regrip,.17*lift-.16*dip,.098*kick+.22*lift-.072*dip+.04*seat)
- gun.position.set(-.42*k+.51*lift,.65*lift-.062*seat,-.58*lift)
- mag.rotation.set(-.22*dip,.55*dip,.28*dip-.35*(smooth(.47,.59)-smooth(.59,.70)))
- mag.position.set(.32*dip+.81*(smooth(.42,.49)-smooth(.49,.69)),-4.88*dip+.074*seat,-.79*dip)
+ gun.rotation.set(rx,ry,.098*kick+rz)
+ gun.position.set(-.42*k+x,y,z)
+ magazines(v)
  const grip=parts[2][0].visible
- const pos=new V(2.07,grip?-.56:-.035,-.299)
- const grab=new V(.31,-1.31,-.291).applyEuler(mag.rotation).add(mag.position)
- pos.lerp(grab,hold);pos.z-=.51*Math.sin(hold*Math.PI);pos.y-=.31*Math.sin(hold*Math.PI)
- left(pos,new V(-4.4,-5.7,-4.6).applyQuaternion(gun.quaternion.clone().invert()),(grip?0:-.91)*(1-hold)+mag.rotation.z*hold,Math.sin(hold*Math.PI))
- right(new V(-1.51,-.85,.313),new V(-4.7,-4.6,2.4).applyQuaternion(gun.quaternion.clone().invert()),-.28)
+ const rest=new V(2.07,grip?-.56:-.035,-.299)
+ const grab=obj=>new V(.33,-1.34,-.29).applyQuaternion(obj.quaternion).add(obj.position)
+ const reach=smooth(.038,.182),release=smooth(.275,.382),back=smooth(.775,.965)
+ const pos=rest.clone().lerp(grab(spent),reach)
+ pos.z-=.59*Math.sin(reach*Math.PI);pos.y-=.22*Math.sin(reach*Math.PI)
+ if(v>.275){
+  const loose=new V(.5,-2.46,-.57).lerp(new V(-1.04,-6.8,-2.46),release)
+  pos.lerp(loose,smooth(.275,.316))
+  pos.lerp(grab(mag),smooth(.369,.434))
+  pos.lerp(rest,back)
+  pos.z-=.74*Math.sin(back*Math.PI)
+  pos.y-=.38*Math.sin(back*Math.PI)
+ }
+ const open=smooth(.034,.091)-smooth(.121,.188)+smooth(.26,.303)-smooth(.37,.431)+smooth(.754,.809)-smooth(.881,.972)
+ const hold=reach-back
+ const roll=keyPose(v,[[0,0],[.18,.08],[.29,.21],[.38,-.64],[.55,-.21],[.69,.06],[.77,.04],[.865,-.39],[1,0]])[0]
+ const inv=gun.quaternion.clone().invert()
+ left(pos,new V(-4.4,-5.7,-4.6-.73*open).applyQuaternion(inv),(grip?0:-.91)*(1-hold)+roll,open,hold*(v<.38?spent.rotation.y:mag.rotation.y),-.32*open)
+ right(new V(-1.51,-.85,.313),new V(-4.7,-4.6,2.4+.55*rx).applyQuaternion(inv),-.28,0,0,-.085*rx)
 }
 function aim(e){
  if(ended)return
@@ -824,7 +872,11 @@ function count(){$('b').textContent=String(ammo).padStart(2,'0')}
 function reload(){
  if(loading||(playing&&ended))return; if(playing)$("#guide").hidden=true
  held=false;loading=performance.now();$('span').textContent='Зарядка…'
- noise(3400,.14,.4);setTimeout(()=>noise(1600,.21,.65),playing?1490:820);setTimeout(()=>noise(3700,.12,.32),playing?1810:1050)
+ const start=loading
+ const cues=[[.05,510,.23,.17],[.178,3100,.073,.37],[.218,1250,.19,.39],[.371,570,.24,.2],[.52,920,.16,.18],[.65,2050,.11,.27],[.716,960,.16,.64],[.735,4200,.08,.36],[.81,600,.28,.21],[.937,1800,.105,.25]]
+ for(const [at,hz,duration,volume] of cues)setTimeout(()=>{
+  if(loading===start)noise(hz,duration,volume)
+ },at*(playing?2480:1890))
 }
 function shoot(t){
  if((playing&&ended)||!ammo||loading||t-last<100)return
@@ -847,10 +899,10 @@ function frame(t){
  if(held)shoot(t)
  if(!playing&&!active&&!dirty&&!loading&&t-last>150)return
  dirty=false;active=!!loading||t-last<150
- let dt=Math.max(0,t-last),k=Math.max(0,1-dt/115),v=loading?Math.min(1,Math.max(0,t-loading)/(playing?2160:1200)):0,q=Math.sin(Math.PI*v)
+ let dt=Math.max(0,t-last),k=Math.max(0,1-dt/115),v=loading?Math.min(1,Math.max(0,t-loading)/(playing?2480:1890)):0,q=Math.sin(Math.PI*v)
  if(v===1){loading=0;ammo=30;count();$('span').textContent='Перезарядить'}
  gun.position.set(-.31*k,0+.22*q,0);gun.rotation.set(.46*q,0,.043*k+.13*q)
- mag.position.set(.5*q,-2*q*q,0);mag.rotation.z=.27*q
+ if(!playing)magazines(v)
  flash.visible=dt<57;flash.position.set(parts[1][0].visible?5.68:4.87,.35,0);flash.scale.setScalar(parts[1][0].visible?.21:1)
  if(playing)rangeFrame(t,k,q,v);else r.render(s,cam)
 }
