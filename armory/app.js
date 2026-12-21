@@ -3,47 +3,88 @@ import {RoundedBoxGeometry} from './box.js'
 const $=s=>document.querySelector(s),main=$('main'),r=new T.WebGLRenderer({alpha:true,antialias:true}),s=new T.Scene(),cam=new T.OrthographicCamera(-1,1,1,-1,.1,80)
 main.prepend(r.domElement)
 cam.position.z=20
-s.add(new T.HemisphereLight(0xfffaff,0xb4a799,1.7))
-for(let [x,y,z,k] of [[-4,9,3,3],[1,4,-5,5],[5,-2,2,.75]]){
+s.add(new T.HemisphereLight(0xfffaff,0xb4a799,1.25))
+for(let [x,y,z,k] of [[-4,9,4,2.45],[1,4,-5,5],[5,-2,2,.45]]){
  let l=new T.DirectionalLight(0xffffff,k);l.position.set(x,y,z);s.add(l)
 }
 function group(p){let a=new T.Group;p.add(a);return a}
 let root=group(s),gun=group(root),p=gun
-function mat(color,metalness=.35){return new T.MeshStandardMaterial({color,metalness,roughness:.52})}
-const black=mat(0x17181a),steel=mat(0x41444a),body=mat(0x34363a),tan=mat(0xa18a6b,.12),dark=mat(0x090909),edge=mat(0x656467),glass=mat(0x196575)
+// Softbox reflections and fine surface grain
+function texture(w,h,draw){
+ const c=document.createElement('canvas');c.width=w;c.height=h
+ draw(c.getContext('2d'));return new T.CanvasTexture(c)
+}
+let studio=texture(512,256,c=>{
+ c.fillStyle='#25262a';c.fillRect(0,0,512,256)
+ c.fillStyle='#ededff';c.fillRect(0,40,512,42);c.fillRect(55,93,30,99)
+ c.fillStyle='#ffebcc';c.fillRect(280,142,180,22)
+})
+studio.mapping=T.EquirectangularReflectionMapping;s.environment=studio;s.environmentIntensity=.58
+let grain=texture(256,256,c=>{
+ let im=c.createImageData(256,256)
+ for(let i=0;i<im.data.length;i+=4){let v=Math.random()*45+210;im.data.set([v,v,v,255],i)}
+ c.putImageData(im,0,0)
+})
+grain.wrapS=grain.wrapT=T.RepeatWrapping;grain.repeat.set(3,3)
+function mat(color,metalness=.48,roughness=.45){return new T.MeshStandardMaterial({color,metalness,roughness,map:grain})}
+const black=mat(0x202126),steel=mat(0x50545a,.72),body=mat(0x34363a),tan=mat(0xa58b68,.17,.64),dark=mat(0x090909,.05),edge=mat(0x808183,.75),glass=mat(0x15566d,.65,.15),bronze=mat(0x806848,.52),rubber=mat(0x222225,.08,.75)
+function panel(points,d,m,holes=[],b=.016){
+ const path=ps=>new T.Shape(ps.map(([x,y])=>new T.Vector2(x,y)))
+ let outline=path(points);outline.holes=holes.map(path)
+ return mesh(new T.ExtrudeGeometry(outline,{depth:d,bevelThickness:b,bevelSize:b,bevelSegments:3}),m,0,0,-d/2)
+}
+function printLabel(x,y,z,w,h,lines,color='#c5c2b9'){
+ let map=texture(512,256,c=>{c.fillStyle=color;c.textAlign='center'
+ lines.forEach((v,i)=>{c.font='bold '+(i?47:69)+'px monospace';c.fillText(v,256,80+i*67)})})
+ let a=mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map,transparent:true,depthWrite:false}),x,y,z)
+ if(z<0)a.rotation.y=Math.PI
+}
 function mesh(g,m,x,y,z){let a=new T.Mesh(g,m);p.add(a);a.position.set(x,y,z);return a}
 function B(x,y,z,w,h,d,m=black,t=0){let a=mesh(new RoundedBoxGeometry(w,h,d,1,.026),m,x,y,z);a.rotation.z=t;return a}
 function C(x,y,z,r,h,m=black,axis='x'){let a=mesh(new T.CylinderGeometry(r,r,h,32),m,x,y,z);if(axis==='x')a.rotation.z=1.571;if(axis==='z')a.rotation.x=1.571;return a}
 function shape(points,d,m){let a=new T.Shape(points.map(([x,y])=>new T.Vector2(x,y)));return mesh(new T.ExtrudeGeometry(a,{depth:d,bevelThickness:.025,bevelSize:.025,bevelSegments:2}),m,0,0,-d/2)}
 C(-2.51,.35,0,.18,2,steel)
 C(-1.85,.35,0,.22,.21)
-shape([[-4.55,.56],[-2.65,.56],[-2.65,.06],[-3.13,-.04],[-4.41,-.89],[-4.56,-.88]],.39,tan)
-B(-3.62,.39,0,1.96,.41,.58,tan)
-B(-4.58,-.16,0,.18,1.56,.62,black,.085)
-B(-3.18,-.16,0,.72,.16,.34,black,.39)
-for(let j=0;j<13;j++)B(-4.68+j*.009,-.8+j*.105,0,.06,.045,.58,body)
+panel([[-4.54,.53],[-2.65,.53],[-2.58,.42],[-2.66,.08],[-3.13,-.04],[-4.29,-.88],[-4.48,-.88]],.36,tan,[
+ [[-4.3,-.09],[-3.42,-.09],[-4.22,-.65],[-4.29,-.62]]])
+C(-3.59,.36,0,.276,1.92,tan)
+B(-3.63,.24,0,1.82,.29,.57,tan)
+B(-4.58,-.16,0,.18,1.56,.62,rubber,.085)
+B(-3.16,-.145,0,.77,.13,.34,black,.39)
+B(-3.75,-.426,0,1.36,.097,.424,bronze,.622)
+for(let j=0;j<13;j++)B(-4.608-j*.009,-.8+j*.105,0,.112,.045,.58,body)
+for(let i=0;i<7;i++)C(-2.01+i*.024,.35,0,.224,.011,body)
+C(-.54,.36,0,.29,2.32,body)
 B(-.55,.34,0,2.4,.51,.55,body)
 B(-.51,.08,0,2.35,.14,.56,steel)
 B(-.99,-.11,0,1.38,.33,.47,body)
 shape([[-.4,0],[.64,0],[.57,-.72],[-.35,-.56]],.5,body)
 B(.12,-.64,0,1.03,.095,.59,steel,-.15)
-B(-1.43,-.92,0,.52,1.45,.46,tan,-.31)
-B(-1.64,-1.58,0,.56,.12,.48,black,-.31)
-B(-.83,-.69,0,.98,.08,.19,body)
-B(-.9,-.45,0,.09,.38,.1,black,-.27)
-B(-.9,-.61,0,.18,.07,.1,black,.28)
+panel([[-1.71,-.19],[-1.10,-.21],[-1.06,-.48],[-1.36,-1.47],[-1.32,-1.56],[-1.39,-1.63],[-1.95,-1.56],[-1.88,-1.32],[-1.61,-.58],[-1.59,-.41],[-1.75,-.31]],.38,tan,[],.047)
+B(-1.65,-1.603,0,.61,.087,.45,rubber,-.12)
+function curve(pts,r,m){mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts.map(([x,y])=>new T.Vector3(x,y,0))),24,r,10),m,0,0,0)}
+curve([[-1.24,-.56],[-1.12,-.69],[-.65,-.725],[-.41,-.68],[-.32,-.54]],.048,body)
+curve([[-.84,-.23],[-.883,-.38],[-.845,-.51],[-.76,-.55]],.04,black)
 B(-1.59,.575,0,.44,.09,.85)
 for(let sign of [-1,1]){
  let z=sign
- B(-3.97,-.15,z*.199,.77,.23,.024,black,.53)
- B(-3.92,-.13,z*.215,.49,.115,.025,dark,.53)
- B(-3.58,.33,z*.295,1.71,.09,.02,tan)
- for(let j=0;j<13;j++)B(-1.58+j*.026,-1.44+j*.081,z*.232,.4,.023,.02,body,-.31)
+ B(-3.62,.265,z*.285,1.63,.184,.023,bronze)
+ B(-3.62,.288,z*.3,1.53,.1,.017,tan)
+ B(-4.416,-.17,z*.2,.087,.52,.034,bronze,-.06)
+ for(let j=0;j<8;j++)B(-4.225+j*.048,.255,z*.317,.018,.14,.012,bronze,-.3)
+ B(-1.52,-1,z*.231,.406,.937,.017,bronze,-.31)
+ for(let j=0;j<24;j++)B(-1.655+j*.0118,-1.42+j*.036,z*.243,.35,.013,.012,tan,-.31)
+ printLabel(.104,-.282,z*.279,.64,.294,['ARMORY','M4A1  •  5.56','US  004712'])
+ if(z>0){
  B(-.27,.35,z*.28,1.26,.24,.05,dark)
  B(-.28,.345,z*.312,1.13,.15,.025,edge)
  B(-.67,.35,z*.327,.29,.145,.03,black)
  B(-1.05,.34,z*.32,.24,.33,.15,body,.38)
  C(-.16,.19,z*.31,.038,1.1)
+ }else{
+ B(-.58,.32,-.278,1.69,.2,.08,body)
+ printLabel(-.45,.32,-.322,.73,.265,['AR   //   04','FIELD SERIES'])
+ }
  B(.1,-.28,z*.254,.75,.41,.035,steel)
  for(let [x,y] of [[-.48,-.13],[-1.42,-.07],[.54,-.04],[-3.14,.36],[-1.23,.38]]){
  C(x,y,z*.3,.066,.06,black,'z');C(x,y,z*.333,.035,.01,edge,'z')
@@ -51,23 +92,35 @@ for(let sign of [-1,1]){
  B(-1.14,-.12,z*.295,.31,.095,.088,black,-.29)
 }
 let mag=group(gun);p=mag
-for(let j=0;j<3;j++){
- let x=.14+j*j*.052,y=-.82-j*.45,t=.12+j*.21
- B(x,y,0,.82,.59,.395,black,t)
- for(let z of [-.2,.2])for(let i=-2;i<=2;i++)B(x+i*.145*Math.cos(t),y+i*.145*Math.sin(t),z,.094,.468,.025,body,t)
+// Continuous swept magazine with inset flutes
+function sweep(left,right,top,bottom,d,m,b=.009){
+ let pts=[]
+ for(let side of [left,right])for(let i=0;i<=24;i++){
+ let t=top+(bottom-top)*(side===left?i:24-i)/24
+ pts.push([.103+side+.09*t+.201*t*t,-.42-t+side*(.1+.36*t)])
+ }
+ panel(pts,d,m,[],b)
 }
-B(.51,-1.98,0,.9,.13,.45,black,.54)
+sweep(-.404,.404,0,1.5,.375,black)
+for(let i=-2;i<=2;i++)sweep(i*.145-.044,i*.145+.044,.34,1.48,.388,body)
+sweep(-.44,.44,1.48,1.57,.426,rubber)
+sweep(-.418,.418,.39,.45,.407,steel)
 p=gun
 C(2.72,.35,0,.108,4.25,steel)
 C(.72,.35,0,.34,.33)
-B(2.24,.32,0,2.79,.61,.57,tan)
+let slots=[]
+for(let y of [.155,.44])for(let i=0;i<9;i++){
+ let x=1.054+i*.298
+ slots.push(Array.from({length:24},(_,j)=>{
+ let t=j*Math.PI/12;return [x+(j<6||j>=18?.063:-.063)+.05*Math.cos(t),y+.05*Math.sin(t)]
+ }))
+}
+panel([[.865,.046],[3.589,.046],[3.633,.13],[3.633,.52],[3.564,.58],[.865,.58]],.507,bronze,slots,.009)
 for(let z of [-1,1]){
- for(let y of [.15,.46])for(let i=0;i<9;i++){
- let x=1.05+i*.294
- B(x,y,z*.286,.23,.112,.022,body)
- B(x,y,z*.298,.198,.077,.015,dark)
- }
- B(2.23,.31,z*.294,2.72,.057,.032,tan)
+ B(2.24,.311,z*.263,2.76,.051,.035,tan)
+ B(2.24,.555,z*.23,2.75,.074,.097,tan)
+ B(2.24,.064,z*.22,2.75,.068,.097,tan)
+ for(let x of [.744,3.535]){C(x,.31,z*.294,.06,.044,steel,'z');C(x,.31,z*.318,.032,.006,dark,'z')}
 }
 for(let j=0;j<52;j++){
  B(-1.47+j*.098,.691,0,.069,.101,.4,black)
@@ -86,15 +139,28 @@ B(-.34,.99,0,.55,.22,.4,steel)
 C(-.32,1.27,0,.33,.87)
 for(let x of [-.74,.11]){C(x,1.27,0,.36,.15,body);C(x+(x>0?.08:-.08),1.27,0,.274,.022,glass)}
 C(-.35,1.27,.33,.14,.23,steel,'z');C(-.35,1.61,0,.14,.16,body,'y')
-part('Глушитель',false)
+for(let z of [-1,1]){
+ C(-.35,1.27,z*.426,.126,.055,black,'z')
+ B(-.35,1.27,z*.459,.153,.022,.01,edge,.49)
+ for(let x of [-.68,-.08])C(x,.84,z*.261,.061,.052,edge,'z')
+ printLabel(-.37,.845,z*.266,.44,.154,['AX • 01','OPTICS'])
+}
+for(let x of [-.819,.19]){
+ let a=mesh(new T.TorusGeometry(.292,.028,12,48),black,x,1.27,0);a.rotation.y=1.571
+}
+for(let j=0;j<18;j++){
+ let t=j*Math.PI/9
+ B(-.35+.134*Math.cos(t),1.608,.134*Math.sin(t),.025,.11,.025,black)
+}
+part('Глушитель' ,false)
 C(4.81,.35,0,.235,1.64)
 for(let j=0;j<9;j++)C(4.04+j*.062,.35,0,.252,.029,steel)
 C(5.64,.35,0,.195,.04,body);C(5.67,.35,0,.098,.03,dark)
 part('Рукоятка',true)
 B(2.12,-.16,0,.67,.22,.5)
-C(2.12,-.69,0,.207,.96,tan,'y')
-for(let i=0;i<10;i++)C(2.12,-.39-i*.078,0,.219,.039,black,'y')
-C(2.12,-1.17,0,.24,.11,body,'y')
+C(2.12,-.69,0,.207,.96,rubber,'y')
+for(let i=0;i<10;i++)C(2.12,-.39-i*.078,0,.215,.022,body,'y')
+C(2.12,-1.17,0,.229,.11,black,'y')
 part('Фонарь',false)
 B(3,.3,.332,.44,.34,.22)
 C(3.21,.32,.5,.154,1.05)
@@ -114,6 +180,7 @@ for(let [a,name,on] of parts){
 root.visible=true
 let dirty=true,zoom=1,pts=new Map(),canvas=r.domElement
 function resize(){
+ $("aside").style.visibility=zoom>1?"hidden":"visible"
  dirty=true;let w=main.clientWidth,h=main.clientHeight
  r.setPixelRatio(Math.min(2,devicePixelRatio));r.setSize(w,h)
  let u=Math.max(11.9,5.9*w/h)/zoom
@@ -121,7 +188,7 @@ function resize(){
 }
 new ResizeObserver(resize).observe(main)
 function scale(v){zoom=T.MathUtils.clamp(v,.6,3);resize()}
-$('#reset').onclick=()=>{root.rotation.set(.16,-.31,-.045,'YXZ');scale(1)}
+$('#reset').onclick=()=>{root.rotation.set(.205,-.265,-.066,'YXZ');scale(1)}
 $('#reset').click()
 $('#plus').onclick=()=>scale(zoom*1.2)
 $('#minus').onclick=()=>scale(zoom/1.2)
@@ -184,7 +251,7 @@ function frame(t){
  dirty=false;active=!!loading||t-last<150
  let dt=Math.max(0,t-last),k=Math.max(0,1-dt/115),v=loading?Math.min(1,(t-loading)/1200):0,q=Math.sin(Math.PI*v)
  if(v===1){loading=0;ammo=30;count();$('span').textContent='Перезарядить'}
- gun.position.set(-.31*k,-.05+.22*q,0);gun.rotation.set(.46*q,0,.043*k+.13*q)
+ gun.position.set(-.31*k,0+.22*q,0);gun.rotation.set(.46*q,0,.043*k+.13*q)
  mag.position.set(.5*q,-2*q*q,0);mag.rotation.z=.27*q
  flash.visible=dt<57;flash.position.set(parts[1][0].visible?5.68:4.87,.35,0);flash.scale.setScalar(parts[1][0].visible?.21:1)
  r.render(s,cam)
