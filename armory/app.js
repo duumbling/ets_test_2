@@ -628,16 +628,16 @@ function metal(hz){
  o.connect(g).connect(ctx.destination);o.start();o.stop(t+.11)
 }
 function animateAction(t,dt,v){
- manual=charging?clamp((t-charging)/cycleTime,0,1):0
+ manual=charging?clamp((t-charging)/cycleTime,0,1):loading?clamp((v-.62)/.38,0,1):0
  if(manual===1)charging=0
  const ease=(x,a,b)=>T.MathUtils.smoothstep(x,a,b)
  const draw=ease(manual,.235,.469)-ease(manual,.554,.619)
  handle.position.x=-.8*draw
- release=loading&&emptyReload?ease(v,.765,.813)-ease(v,.837,.884):0
+ release=loading&&emptyReload?ease(manual,.44,.55)-ease(manual,.62,.7):0
  catchPad.position.z=-.321+.039*release
  const cycle=ease(dt,0,32)-ease(dt,44,94)
- const locked=!ammo&&dt>=32&&!(loading&&emptyReload&&v>=.824)
- const travel=locked?1:Math.max(cycle,draw,loading&&emptyReload?1-ease(v,.824,.85):0)
+ const locked=!ammo&&dt>=32&&!(loading&&emptyReload&&manual>=.554)
+ const travel=locked?1:Math.max(cycle,draw,loading&&emptyReload?1-ease(manual,.554,.619):0)
  const shift=travel*.976
  shutter.scale.x=1-shift/1.13
  shutter.position.x=-.27-shift/2
@@ -673,20 +673,16 @@ function pose(v,k,t){
  const open=smooth(.034,.091)-smooth(.121,.188)+smooth(.26,.303)-smooth(.37,.431)+smooth(.754,.809)-smooth(.881,.972)
  const hold=reach-back
  const roll=keyPose(v,[[0,0],[.18,.08],[.29,.21],[.38,-.64],[.55,-.21],[.69,.06],[.77,.04],[.865,-.39],[1,0]])[0]
- const tap=loading&&emptyReload?smooth(.74,.805)-smooth(.846,.945):0
  const reachHandle=T.MathUtils.smoothstep(manual,0,.23)-T.MathUtils.smoothstep(manual,.57,.97)
- if(tap){
-  pos.lerp(new V(-.54,.02,-.48+.071*release),tap)
-  gun.rotation.z+=.039*release
- }
  if(reachHandle){
-  gun.rotation.x+=.53*reachHandle;gun.rotation.z-=.12*reachHandle
-  gun.position.x+=1.17*reachHandle;gun.position.y+=.16*reachHandle
-  pos.lerp(new V(-1.7+handle.position.x,.49,-.548),reachHandle)
+  gun.rotation.x+=(loading?.19:.53)*reachHandle;gun.rotation.z-=.12*reachHandle
+  gun.position.x+=(loading?.86:1.17)*reachHandle;gun.position.y+=.16*reachHandle
+  const pull=manual>.554?-.8:handle.position.x
+  pos.lerp(new V(-1.7+pull,.49,-.548),reachHandle)
   pos.z-=.68*Math.sin(Math.PI*reachHandle)
  }
  const inv=gun.quaternion.clone().invert()
- left(pos,new V(-4.4,-5.7,-4.6-.73*open).applyQuaternion(inv),(grip?0:-.91)*(1-hold)+roll+.34*tap+.57*reachHandle,Math.max(open,.68*tap,Math.sin(Math.PI*reachHandle)),hold*(v<.38?spent.rotation.y:mag.rotation.y),-.32*open)
+ left(pos,new V(-4.4,-5.7,-4.6-.73*open).applyQuaternion(inv),(grip?0:-.91)*(1-hold)+roll+.57*reachHandle,Math.max(open*(1-reachHandle),Math.sin(Math.PI*reachHandle)),hold*(v<.38?spent.rotation.y:mag.rotation.y),-.32*open)
  right(new V(-1.51,-.85,.313),new V(-4.7,-4.6,2.4+.55*rx).applyQuaternion(inv),-.28,0,0,-.085*rx)
 }
 function aim(e){
@@ -934,18 +930,20 @@ let light=new T.PointLight(0xff9d42,6,3);flash.add(light)
 const bloom=flare(flash,0xff9632);bloom.scale.set(2.4,2.4,1)
 let ammo=30,last=-1000,loading=0,held=false
 function count(){$('b').textContent=String(ammo).padStart(2,'0')}
-function reloadDuration(){return (playing?2480:1890)+(emptyReload?390:0)}
+// Reserve the last 38% for the handle and the return to the front grip.
+function reloadDuration(){return (playing?3040:2390)+(emptyReload?180:0)}
+function magazinePhase(v){return v<=.62?v*.75/.62:.75+(v-.62)*.25/.38}
 function reload(){
  if(charging||loading||(playing&&ended))return; if(playing)$("#guide").hidden=true
  emptyReload=ammo===0;held=false;loading=performance.now();$('span').textContent='Зарядка…'
  const start=loading
- if(emptyReload)for(const [at,hz] of [[.805,3300],[.841,1160],[.856,4600]]){
+ for(const [at,hz] of [[.709,1000],[.797,3600],[.835,1700],[.855,5300]]){
   setTimeout(()=>{if(loading===start)metal(hz)},at*reloadDuration())
  }
  const cues=[[.05,510,.23,.17],[.178,3100,.073,.37],[.218,1250,.19,.39],[.371,570,.24,.2],[.52,920,.16,.18],[.65,2050,.11,.27],[.716,960,.16,.64],[.735,4200,.08,.36],[.81,600,.28,.21],[.937,1800,.105,.25]]
  for(const [at,hz,duration,volume] of cues)setTimeout(()=>{
   if(loading===start)noise(hz,duration,volume)
- },at*reloadDuration())
+ },(at<=.75?at*.62/.75:.62+(at-.75)*.38/.25)*reloadDuration())
 }
 function shoot(t){
  if((playing&&ended)||charging||!ammo||loading||t-last<100)return
@@ -975,6 +973,7 @@ function frame(t){
  let dt=Math.max(0,t-last),k=Math.max(0,1-dt/115),v=loading?Math.min(1,Math.max(0,t-loading)/reloadDuration()):0,q=Math.sin(Math.PI*v)
  if(v===1){loading=0;ammo=30;count();$('span').textContent='Перезарядить'}
  animateAction(t,dt,v)
+ v=magazinePhase(v)
  gun.position.set(-.31*k,0+.22*q,0);gun.rotation.set(.46*q,0,.043*k+.13*q)
  if(!playing)magazines(v)
  flash.visible=dt<57;flash.position.set(parts[1][0].visible?5.68:4.87,.35,0);flash.scale.setScalar(parts[1][0].visible?.21:1)
